@@ -346,11 +346,14 @@ def get_weather():
     return result
 
 
-def decide_pump(moisture_value):
+def decide_pump(moisture_value, rain_detected=False):
     """
-    Core logic (matches: check weather first, then moisture, then decide pump).
+    Core logic (matches: check physical rain sensor & weather first, then moisture).
     Returns (decision, reason) where decision is "ON" or "OFF".
     """
+    if rain_detected:
+        return "OFF", "Skipped — physical rain sensor detected rain"
+
     weather = get_weather()
 
     if weather.get("available") and weather["rain_probability"] >= RAIN_SKIP_PROBABILITY:
@@ -948,8 +951,9 @@ def api_receive_data():
 
     payload = request.get_json(force=True, silent=True) or {}
     moisture = payload.get("moisture", 0)
+    rain_detected = bool(payload.get("rain_detected", False))
 
-    decision, reason = decide_pump(moisture)
+    decision, reason = decide_pump(moisture, rain_detected)
 
     reading = SensorReading(
         moisture=moisture,
@@ -961,7 +965,7 @@ def api_receive_data():
         npk_k=payload.get("npk_k"),
         air_temp=payload.get("air_temp"),
         humidity=payload.get("humidity"),
-        rain_detected=payload.get("rain_detected", False),
+        rain_detected=rain_detected,
         pump_decision=decision,
         pump_reason=reason,
     )
